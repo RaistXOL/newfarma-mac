@@ -1,0 +1,103 @@
+# Costruisce newfarma.app (con Wine dentro) e newfarma.dmg su un Mac di GitHub dal pacchetto newfarma-mac.zip di una
+# release, li prova come farebbe un utente (dmg montato, app copiata in Applicazioni, SENZA il Wine di Homebrew: solo
+# quello dentro l'app) e, se la prova riesce, carica newfarma.dmg nella stessa release.
+# Lo avvia prepara_pacchetto.ps1 -Pubblica -App, oppure a mano: Actions > App per Mac > Run workflow.
+# Attenzione: nelle repo private i minuti dei Mac valgono 10 volte quelli normali.
+# Il sorgente di questo file è pacchetto_mac/app_mac/app_mac.yml nella repo del codice.
+name: App per Mac (newfarma.dmg)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release con newfarma-mac.zip (vuoto = l'ultima)"
+        default: ""
+      macchina:
+        description: "Mac di GitHub (macos-15 = Apple M1, macos-15-intel = Intel)"
+        default: macos-15
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    runs-on: ${{ inputs.macchina }}
+    timeout-minutes: 50
+    steps:
+      - name: Pacchetto della release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          [ -z "$TAG" ] && TAG="$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          DATA="$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "newfarma-mac.zip") | .updatedAt')"
+          echo "release $TAG, pacchetto del $DATA"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "DATA=$DATA" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p newfarma-mac.zip
+          unzip -q newfarma-mac.zip || [ $? -eq 1 ]   # 1 = solo avvisi
+          ls newfarma-mac newfarma-mac/app_mac
+
+      - name: Rosetta e Wine (da mettere dentro l'app)
+        run: |
+          sw_vers; uname -m
+          if [ "$(uname -m)" = arm64 ]; then sudo softwareupdate --install-rosetta --agree-to-license || true; fi
+          brew install --cask gcenx/wine/wine-stable
+          xattr -dr com.apple.quarantine "/Applications/Wine Stable.app" || true
+          "/Applications/Wine Stable.app/Contents/Resources/wine/bin/wine" --version
+          du -sh "/Applications/Wine Stable.app/Contents/Resources/wine"
+
+      - name: newfarma.app e newfarma.dmg
+        run: |
+          cd "$RUNNER_TEMP"
+          bash newfarma-mac/app_mac/costruisci_app.sh newfarma-mac "/Applications/Wine Stable.app" uscita "$TAG" "$DATA"
+
+      - name: Prova dell'app installata (solo il Wine dell'app)
+        run: |
+          cd "$RUNNER_TEMP"
+          brew uninstall --cask wine-stable || sudo rm -rf "/Applications/Wine Stable.app"
+          if command -v wine; then echo "::warning::c'è ancora un wine nel PATH"; fi
+          # come un utente: monta il dmg e copia l'app in Applicazioni
+          hdiutil attach uscita/newfarma.dmg -nobrowse -mountpoint /Volumes/newfarma
+          ls -la /Volumes/newfarma
+          ditto /Volumes/newfarma/newfarma.app /Applications/newfarma.app
+          hdiutil detach /Volumes/newfarma
+          mkdir -p foto
+          ( while true; do screencapture -x "foto/$(date +%H%M%S).png" 2>/dev/null; sleep 10; done ) &
+          FOTO=$!
+          NEWFARMA_APP_PROVA=1 /Applications/newfarma.app/Contents/MacOS/newfarma --provafinestra > prova_app.txt 2>&1 &
+          APPPID=$!
+          S="$HOME/Library/Application Support/newfarma"
+          for i in $(seq 1 72); do grep -q "disegnata" "$S/avvio_newfarma.log" 2>/dev/null && break; sleep 5; done
+          sleep 5
+          screencapture -x foto/finestra_di_prova.png || true
+          WINEPREFIX="$S/wine" /Applications/newfarma.app/Contents/Resources/wine/bin/wineserver -k || true
+          sleep 3
+          kill $APPPID $FOTO 2>/dev/null || true
+          cp "$S"/*.log . 2>/dev/null || true
+          echo "=== app_newfarma.log"; cat "$S/app_newfarma.log" || true
+          echo "=== avvio_newfarma.log"; cat "$S/avvio_newfarma.log" || true
+          echo "=== uscita del lanciatore"; tail -n 30 prova_app.txt || true
+          if ! grep -q "disegnata" "$S/avvio_newfarma.log" 2>/dev/null; then
+            echo "::error::la finestra di prova di newfarma non è comparsa: newfarma.dmg NON caricato"
+            exit 1
+          fi
+
+      - name: newfarma.dmg nella release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/uscita/newfarma.dmg" -R "$GITHUB_REPOSITORY" --clobber
+          echo "caricato newfarma.dmg in $TAG"
+
+      - name: Foto e registri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-mac-${{ inputs.macchina }}
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/foto
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/prova_app.txt
