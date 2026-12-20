@@ -1,7 +1,8 @@
 # newfarma per Mac
 
 Qui ci sono solo i pacchetti di newfarma per il Mac (nessun codice), nelle [Releases](../../releases/latest).
-newfarma sul Mac gira con **Wine** e parte in **sola lettura**: serve per le dimostrazioni.
+newfarma sul Mac gira con **Wine** e parte in **scrittura** sulla cartella dati scelta (sempre una copia), come in
+farmacia: email, ordini, servizi, operazioni automatiche e stampe sono veri.
 
 ## Il modo più semplice: `newfarma.dmg` (app con Wine dentro)
 
@@ -20,9 +21,13 @@ newfarma sul Mac gira con **Wine** e parte in **sola lettura**: serve per le dim
 5. newfarma chiede la **cartella dati**: scegliere una **COPIA** della cartella dati di wfarma (con `INDICE.DBF`, `ORD`,
    `UT`, `LBIN`…). Mai la cartella originale di una farmacia. Per cambiarla: aprire newfarma tenendo premuto il tasto
    **Opzione (⌥)**.
-6. La prima volta prepara Wine (qualche minuto), poi compare "About Licenses": chiuderla. newfarma parte in sola lettura.
+6. La prima volta prepara Wine (qualche minuto), poi compare "About Licenses": chiuderla. newfarma parte in scrittura, come in farmacia.
 
 - **Aggiornamenti:** all'apertura newfarma controlla se c'è una versione nuova e chiede se aggiornare.
+- **Assistente AI** (dal 17-12-2026): acceso anche sul Mac. Nella vendita si apre con **Ctrl+Spazio**; serve la
+  connessione a internet e la chiave del servizio nei dati (Parametri della farmacia > Servizio AI > Imposta chiave…).
+  Se Ctrl+Spazio cambia la lingua della tastiera: Impostazioni di Sistema > Tastiera > Abbreviazioni da tastiera >
+  Sorgenti di input, togliere "Seleziona la sorgente di input precedente". Dettagli in `LEGGIMI.md` del pacchetto.
 - **Registri** (se qualcosa non va): `~/Library/Application Support/newfarma` (`avvio_newfarma.log`, `app_newfarma.log`).
 - **Togliere newfarma:** trascinare newfarma da Applicazioni nel Cestino; i suoi dati di lavoro (programma, Wine,
   registri) sono in `~/Library/Application Support/newfarma`.
