@@ -1,4 +1,4 @@
-# Costruisce newfarma.app (con Wine dentro) e newfarma.dmg su un Mac di GitHub dal pacchetto newfarma-mac.zip di una
+# Costruisce farmAI.app (con Wine dentro) e newfarma.dmg su un Mac di GitHub dal pacchetto newfarma-mac.zip di una
 # release, li prova come farebbe un utente (dmg montato, app copiata in Applicazioni, SENZA il Wine di Homebrew: solo
 # quello dentro l'app) e, se la prova riesce, carica newfarma.dmg nella stessa release.
 # Lo avvia prepara_pacchetto.ps1 -Pubblica -Dmg, oppure a mano: Actions > App per Mac > Run workflow.
@@ -48,7 +48,7 @@ jobs:
           "/Applications/Wine Stable.app/Contents/Resources/wine/bin/wine" --version
           du -sh "/Applications/Wine Stable.app/Contents/Resources/wine"
 
-      - name: newfarma.app e newfarma.dmg
+      - name: farmAI.app e newfarma.dmg
         run: |
           cd "$RUNNER_TEMP"
           bash newfarma-mac/app_mac/costruisci_app.sh newfarma-mac "/Applications/Wine Stable.app" uscita "$TAG" "$DATA"
@@ -61,18 +61,18 @@ jobs:
           # come un utente: monta il dmg e copia l'app in Applicazioni
           hdiutil attach uscita/newfarma.dmg -nobrowse -mountpoint /Volumes/newfarma
           ls -la /Volumes/newfarma
-          ditto /Volumes/newfarma/newfarma.app /Applications/newfarma.app
+          ditto /Volumes/newfarma/farmAI.app /Applications/farmAI.app
           hdiutil detach /Volumes/newfarma
           mkdir -p foto
           ( while true; do screencapture -x "foto/$(date +%H%M%S).png" 2>/dev/null; sleep 10; done ) &
           FOTO=$!
-          NEWFARMA_APP_PROVA=1 /Applications/newfarma.app/Contents/MacOS/newfarma --provafinestra > prova_app.txt 2>&1 &
+          NEWFARMA_APP_PROVA=1 /Applications/farmAI.app/Contents/MacOS/farmAI --provafinestra > prova_app.txt 2>&1 &
           APPPID=$!
           S="$HOME/Library/Application Support/newfarma"
           for i in $(seq 1 72); do grep -q "disegnata" "$S/avvio_newfarma.log" 2>/dev/null && break; sleep 5; done
           sleep 5
           screencapture -x foto/finestra_di_prova.png || true
-          WINEPREFIX="$S/wine" /Applications/newfarma.app/Contents/Resources/wine/bin/wineserver -k || true
+          WINEPREFIX="$S/wine" /Applications/farmAI.app/Contents/Resources/wine/bin/wineserver -k || true
           sleep 3
           kill $APPPID $FOTO 2>/dev/null || true
           cp "$S"/*.log . 2>/dev/null || true
@@ -80,7 +80,7 @@ jobs:
           echo "=== avvio_newfarma.log"; cat "$S/avvio_newfarma.log" || true
           echo "=== uscita del lanciatore"; tail -n 30 prova_app.txt || true
           if ! grep -q "disegnata" "$S/avvio_newfarma.log" 2>/dev/null; then
-            echo "::error::la finestra di prova di newfarma non è comparsa: newfarma.dmg NON caricato"
+            echo "::error::la finestra di prova di farmAI non è comparsa: newfarma.dmg NON caricato"
             exit 1
           fi
 
